@@ -25,8 +25,40 @@ export async function getAuthenticatedUser(
     .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.tokenIdentifier))
     .unique();
   if (!user) throw new Error("User not found");
+  if (!isStaff(user)) throw new Error("Access denied: staff access required");
 
   return user as AuthenticatedUser;
+}
+
+export const STAFF_ROLES: UserRole[] = ["Admin", "EventCoordinator", "Coordinator", "Volunteer"];
+
+export function isStaff(user: { role: UserRole; isActive?: boolean }): boolean {
+  return user.isActive !== false && STAFF_ROLES.includes(user.role);
+}
+
+/**
+ * Anyone may see a published public event; everything else is staff only.
+ */
+export async function canViewEvent(ctx: QueryCtx | MutationCtx, eventId: Id<"events">): Promise<boolean> {
+  const event = await ctx.db.get(eventId);
+  if (!event) return false;
+  if (event.isPublic && event.status === "Published") return true;
+  return (await getStaffUser(ctx)) !== null;
+}
+
+/**
+ * Returns the signed-in user if they are active staff, otherwise null.
+ * Use in queries that should quietly return nothing to non-staff.
+ */
+export async function getStaffUser(ctx: QueryCtx | MutationCtx) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) return null;
+  const user = await ctx.db
+    .query("users")
+    .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.tokenIdentifier))
+    .unique();
+  if (!user || !isStaff(user)) return null;
+  return user;
 }
 
 /**
