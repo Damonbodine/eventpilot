@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { getAuthenticatedUser, assertRole, assertCanManageEvent, assertCanCheckIn } from "./auth.helpers";
+import { getAuthenticatedUser, assertRole, assertCanManageEvent, assertCanCheckIn, getStaffUser } from "./auth.helpers";
 
 const PAYMENT_STATUS = v.union(
   v.literal("Pending"),
@@ -20,6 +20,7 @@ export const listByEvent = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
+    if (!(await getStaffUser(ctx))) return [];
     const registrations = await ctx.db
       .query("registrations")
       .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))
@@ -59,6 +60,10 @@ export const create = mutation({
     const event = await ctx.db.get(args.eventId);
     if (!event) throw new Error("Event not found");
     if (event.status === "Cancelled") throw new Error("Cannot register for a cancelled event");
+    const staff = await getStaffUser(ctx);
+    if (!staff && !(event.isPublic && event.status === "Published")) {
+      throw new Error("Event not found");
+    }
 
     // Business rule: registration deadline enforcement
     if (event.registrationDeadlineMs && Date.now() > event.registrationDeadlineMs) {
@@ -67,6 +72,7 @@ export const create = mutation({
 
     const ticketType = await ctx.db.get(args.ticketTypeId);
     if (!ticketType) throw new Error("Ticket type not found");
+    if (ticketType.eventId !== args.eventId) throw new Error("Ticket type not found");
     if (ticketType.status === "Inactive") throw new Error("This ticket type is no longer available");
 
     // Enforce ticket sales dates
@@ -126,7 +132,7 @@ export const create = mutation({
       specialRequests: args.specialRequests,
       status: registrationStatus,
       checkedIn: false,
-      registeredById: args.registeredById,
+      registeredById: staff?._id,
       createdAt: Date.now(),
     });
   },
@@ -216,6 +222,7 @@ export const getCheckInStats = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return { total: 0, checkedIn: 0, notCheckedIn: 0 };
+    if (!(await getStaffUser(ctx))) return { total: 0, checkedIn: 0, notCheckedIn: 0 };
     const registrations = await ctx.db
       .query("registrations")
       .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))

@@ -23,6 +23,7 @@ import {
   Building2,
   MapPin,
   BarChart3,
+  Users,
 } from 'lucide-react';
 
 const navItems = [
@@ -64,7 +65,7 @@ export function AppSidebar({ currentUser }: AppSidebarProps) {
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map(item => (
+              {[...navItems, ...(currentUser?.role === 'Admin' ? [{ href: '/team', label: 'Team', icon: Users }] : [])].map(item => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
                     render={<Link href={item.href} />}

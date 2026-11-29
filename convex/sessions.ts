@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { getAuthenticatedUser, assertCanManageEvent } from "./auth.helpers";
+import { getAuthenticatedUser, assertCanManageEvent, canViewEvent } from "./auth.helpers";
 
 const SESSION_TYPE = v.union(
   v.literal("Keynote"),
@@ -14,6 +14,7 @@ const SESSION_TYPE = v.union(
 export const listByEvent = query({
   args: { eventId: v.id("events") },
   handler: async (ctx, args) => {
+    if (!(await canViewEvent(ctx, args.eventId))) return [];
     const sessions = await ctx.db
       .query("sessions")
       .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))

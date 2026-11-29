@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { getAuthenticatedUser, assertRole, assertCanManageEvent } from "./auth.helpers";
+import { getAuthenticatedUser, assertRole, assertCanManageEvent, getStaffUser } from "./auth.helpers";
 
 const EVENT_STATUS = v.union(
   v.literal("Draft"),
@@ -27,6 +27,7 @@ export const list = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
+    if (!(await getStaffUser(ctx))) return [];
     return await ctx.db.query("events").order("desc").take(100);
   },
 });
@@ -64,7 +65,11 @@ export const listPublic = query({
 export const getById = query({
   args: { id: v.id("events") },
   handler: async (ctx, args) => {
-    return await ctx.db.get(args.id);
+    const event = await ctx.db.get(args.id);
+    if (!event) return null;
+    if (event.isPublic && event.status === "Published") return event;
+    if (!(await getStaffUser(ctx))) return null;
+    return event;
   },
 });
 
@@ -73,6 +78,7 @@ export const getUpcoming = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
+    if (!(await getStaffUser(ctx))) return [];
     const now = Date.now();
     const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
     const cutoff = now + thirtyDaysMs;
@@ -89,6 +95,7 @@ export const getAttentionNeeded = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
+    if (!(await getStaffUser(ctx))) return [];
     const now = Date.now();
     const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
     const drafts = await ctx.db
@@ -119,6 +126,7 @@ export const getDashboardStats = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return { totalRegistrationsThisMonth: 0, totalRegistrationsLastMonth: 0, totalRevenue: 0, upcomingCount: 0 };
+    if (!(await getStaffUser(ctx))) return { totalRegistrationsThisMonth: 0, totalRegistrationsLastMonth: 0, totalRevenue: 0, upcomingCount: 0 };
 
     const now = Date.now();
     const startOfThisMonth = new Date();

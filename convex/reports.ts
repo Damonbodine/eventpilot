@@ -1,11 +1,13 @@
 import { query } from "./_generated/server";
 import { v } from "convex/values";
+import { getStaffUser } from "./auth.helpers";
 
 export const getAttendanceReport = query({
   args: { eventId: v.optional(v.id("events")) },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
+    if (!(await getStaffUser(ctx))) return [];
 
     let events;
     if (args.eventId) {
@@ -63,6 +65,7 @@ export const getRevenueReport = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
+    if (!(await getStaffUser(ctx))) return [];
 
     let events;
     if (args.eventId) {
@@ -121,6 +124,7 @@ export const getSponsorTotals = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
+    if (!(await getStaffUser(ctx))) return null;
 
     const eventSponsors = await ctx.db.query("eventSponsors").take(500);
     const sponsors = await ctx.db.query("sponsors").take(200);

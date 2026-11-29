@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { getAuthenticatedUser, assertRole } from "./auth.helpers";
+import { getAuthenticatedUser, assertRole, getStaffUser } from "./auth.helpers";
 
 const VENUE_STATUS = v.union(v.literal("Active"), v.literal("Inactive"));
 
@@ -21,6 +21,7 @@ export const list = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
+    if (!(await getStaffUser(ctx))) return [];
     return await ctx.db.query("venues").order("desc").take(200);
   },
 });
@@ -28,6 +29,7 @@ export const list = query({
 export const getById = query({
   args: { id: v.id("venues") },
   handler: async (ctx, args) => {
+    if (!(await getStaffUser(ctx))) return null;
     return await ctx.db.get(args.id);
   },
 });

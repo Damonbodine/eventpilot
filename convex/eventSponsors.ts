@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { getAuthenticatedUser, assertCanManageEvent } from "./auth.helpers";
+import { getAuthenticatedUser, assertCanManageEvent, getStaffUser } from "./auth.helpers";
 
 const SPONSORSHIP_LEVEL = v.union(
   v.literal("Presenting"),
@@ -16,6 +16,7 @@ export const listByEvent = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
+    if (!(await getStaffUser(ctx))) return [];
     const eventSponsors = await ctx.db
       .query("eventSponsors")
       .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))
@@ -43,6 +44,7 @@ export const listBySponsor = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
+    if (!(await getStaffUser(ctx))) return [];
     const eventSponsors = await ctx.db
       .query("eventSponsors")
       .withIndex("by_sponsorId", (q) => q.eq("sponsorId", args.sponsorId))

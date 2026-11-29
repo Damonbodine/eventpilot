@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { getAuthenticatedUser, assertCanManageEvent } from "./auth.helpers";
+import { getAuthenticatedUser, assertCanManageEvent, canViewEvent } from "./auth.helpers";
 
 const TICKET_STATUS = v.union(
   v.literal("Active"),
@@ -11,6 +11,7 @@ const TICKET_STATUS = v.union(
 export const listByEvent = query({
   args: { eventId: v.id("events") },
   handler: async (ctx, args) => {
+    if (!(await canViewEvent(ctx, args.eventId))) return [];
     return await ctx.db
       .query("ticketTypes")
       .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))
