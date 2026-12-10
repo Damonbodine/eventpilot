@@ -1,6 +1,8 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { getAuthenticatedUser, assertRole, assertCanManageEvent, assertCanCheckIn, getStaffUser } from "./auth.helpers";
+import { cancelAndBackfill, generateToken, uniqueTicketCode } from "./lib/attendees";
+import { queueRegistrationEmail } from "./lib/email";
 
 const PAYMENT_STATUS = v.union(
   v.literal("Pending"),
@@ -118,7 +120,7 @@ export const create = mutation({
     }
 
     const totalAmount = ticketType.price * args.quantity;
-    return await ctx.db.insert("registrations", {
+    const id = await ctx.db.insert("registrations", {
       eventId: args.eventId,
       ticketTypeId: args.ticketTypeId,
       attendeeName: args.attendeeName,
@@ -134,7 +136,18 @@ export const create = mutation({
       checkedIn: false,
       registeredById: staff?._id,
       createdAt: Date.now(),
+      // Every registration gets a ticket code for the door and a private
+      // link where the attendee can see their ticket or cancel.
+      ticketCode: registrationStatus === "Confirmed" ? await uniqueTicketCode(ctx) : undefined,
+      manageToken: generateToken(),
+      source: staff ? "Staff" : "Public",
     });
+    await queueRegistrationEmail(
+      ctx,
+      id,
+      registrationStatus === "Confirmed" ? "RegistrationConfirmation" : "WaitlistJoined"
+    );
+    return id;
   },
 });
 
@@ -187,33 +200,10 @@ export const cancel = mutation({
     const registration = await ctx.db.get(args.id);
     if (!registration) throw new Error("Registration not found");
     if (registration.status === "Cancelled") throw new Error("Registration is already cancelled");
-    await ctx.db.patch(args.id, { status: "Cancelled" });
-
-    // If a confirmed slot opens up, check for waitlisted registrations for same ticket type
-    if (registration.status === "Confirmed") {
-      const waitlisted = await ctx.db
-        .query("registrations")
-        .withIndex("by_ticketTypeId", (q) => q.eq("ticketTypeId", registration.ticketTypeId))
-        .take(500);
-      const firstWaitlisted = waitlisted.find((r) => r.status === "WaitListed");
-      if (firstWaitlisted) {
-        await ctx.db.patch(firstWaitlisted._id, { status: "Confirmed" });
-      }
-      // Re-check if ticket type should be Active again
-      const ticketType = await ctx.db.get(registration.ticketTypeId);
-      if (ticketType && ticketType.status === "SoldOut" && ticketType.maxQuantity) {
-        const remaining = await ctx.db
-          .query("registrations")
-          .withIndex("by_ticketTypeId", (q) => q.eq("ticketTypeId", registration.ticketTypeId))
-          .take(500);
-        const soldCount = remaining
-          .filter((r) => r.status !== "Cancelled" && r._id !== args.id)
-          .reduce((sum, r) => sum + r.quantity, 0);
-        if (soldCount < ticketType.maxQuantity) {
-          await ctx.db.patch(ticketType._id, { status: "Active" });
-        }
-      }
-    }
+    // Frees the seat and moves the next waitlisted party in, emailing them
+    // their ticket. People who registered on the public page also get a
+    // cancellation note, since they hold a ticket link.
+    await cancelAndBackfill(ctx, registration, { notifyAttendee: registration.source === "Public" });
   },
 });
 
