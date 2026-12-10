@@ -4,42 +4,54 @@ import { useQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
 import { useState } from 'react';
 import { PublicEventCard } from '@/components/PublicEventCard';
+import { PublicShell } from '@/components/public/PublicShell';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const TYPES: Array<[string, string]> = [
+  ['Fundraiser', 'Fundraiser'],
+  ['Gala', 'Gala'],
+  ['Workshop', 'Workshop'],
+  ['Conference', 'Conference'],
+  ['Webinar', 'Webinar'],
+  ['CommunityEvent', 'Community Event'],
+  ['VolunteerOrientation', 'Volunteer Orientation'],
+  ['AnnualMeeting', 'Annual Meeting'],
+];
 
 export default function PublicEventsPage() {
   const [typeFilter, setTypeFilter] = useState<string | undefined>(undefined);
-  const events = useQuery(api.events.listPublic, { eventType: typeFilter as any });
+  const events = useQuery(api.publicEvents.listEvents, { eventType: typeFilter });
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border py-6 px-8">
-        <h1 className="text-3xl font-bold text-foreground">Upcoming Events</h1>
-      </header>
-      <main className="mx-auto max-w-5xl px-8 py-8">
-        <div className="mb-6 flex items-center gap-4">
-          <Select onValueChange={(v: string | null) => setTypeFilter(v === null || v === 'all' ? undefined : v)}>
-            <SelectTrigger className="w-48">
-              <SelectValue placeholder="Filter by type" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Types</SelectItem>
-              <SelectItem value="Fundraiser">Fundraiser</SelectItem>
-              <SelectItem value="Gala">Gala</SelectItem>
-              <SelectItem value="Workshop">Workshop</SelectItem>
-              <SelectItem value="Conference">Conference</SelectItem>
-              <SelectItem value="Webinar">Webinar</SelectItem>
-              <SelectItem value="CommunityEvent">Community Event</SelectItem>
-            </SelectContent>
-          </Select>
+    <PublicShell>
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">Upcoming events</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Register in under a minute. No account needed.</p>
         </div>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {(events ?? []).map((event: any) => (
-            <PublicEventCard key={event._id} event={event} />
-          ))}
-          {!events && <p className="col-span-full text-muted-foreground">Loading...</p>}
-          {events && events.length === 0 && <p className="col-span-full text-muted-foreground">No public events found.</p>}
-        </div>
-      </main>
-    </div>
+        <Select onValueChange={(v: string | null) => setTypeFilter(v === null || v === 'all' ? undefined : v)}>
+          <SelectTrigger className="w-52">
+            <SelectValue placeholder="All event types" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All event types</SelectItem>
+            {TYPES.map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {(events ?? []).map((event) => (
+          <PublicEventCard key={event._id} event={event} />
+        ))}
+        {!events && <p className="col-span-full text-muted-foreground">Loading...</p>}
+        {events && events.length === 0 && (
+          <p className="col-span-full text-muted-foreground">No upcoming public events right now. Check back soon.</p>
+        )}
+      </div>
+    </PublicShell>
   );
 }

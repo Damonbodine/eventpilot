@@ -5,6 +5,10 @@ const isPublicRoute = createRouteMatcher([
   '/sign-up(.*)',
   '/accept-token(.*)',
   '/browse(.*)',
+  // Public event pages (/e/<id>) and attendee ticket links (/r/<token>).
+  // Written with a slash so /events and /reports stay protected.
+  '/e/(.*)',
+  '/r/(.*)',
   '/api/webhooks(.*)',
 ]);
 

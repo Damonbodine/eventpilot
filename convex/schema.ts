@@ -65,6 +65,8 @@ export default defineSchema({
     createdById: v.id("users"),
     coordinatorId: v.optional(v.id("users")),
     createdAt: v.number(),
+    // Gala mode: the paddle raise goal in whole dollars.
+    paddleRaiseGoal: v.optional(v.number()),
   })
     .index("by_status", ["status"])
     .index("by_eventType", ["eventType"])
@@ -151,13 +153,26 @@ export default defineSchema({
     checkedInById: v.optional(v.id("users")),
     registeredById: v.optional(v.id("users")),
     createdAt: v.number(),
+    // Printed on the ticket and encoded in its QR code, e.g. "K7QM-2XPD".
+    ticketCode: v.optional(v.string()),
+    // 256-bit secret for the attendee's no-account manage link (/r/<token>).
+    manageToken: v.optional(v.string()),
+    source: v.optional(v.union(v.literal("Staff"), v.literal("Public"), v.literal("WalkIn"))),
+    cancelledAt: v.optional(v.number()),
+    promotedAt: v.optional(v.number()),
+    tableId: v.optional(v.id("seatingTables")),
+    reminderSentAt: v.optional(v.number()),
+    thankYouSentAt: v.optional(v.number()),
   })
     .index("by_eventId", ["eventId"])
     .index("by_ticketTypeId", ["ticketTypeId"])
     .index("by_attendeeEmail", ["attendeeEmail"])
     .index("by_status", ["status"])
     .index("by_paymentStatus", ["paymentStatus"])
-    .index("by_eventId_status", ["eventId", "status"]),
+    .index("by_eventId_status", ["eventId", "status"])
+    .index("by_ticketCode", ["ticketCode"])
+    .index("by_manageToken", ["manageToken"])
+    .index("by_tableId", ["tableId"]),
 
   sessions: defineTable({
     eventId: v.id("events"),
@@ -242,4 +257,64 @@ export default defineSchema({
   })
     .index("by_eventId", ["eventId"])
     .index("by_sponsorId", ["sponsorId"]),
+
+  // Gala mode: tables an event seats guests at.
+  seatingTables: defineTable({
+    eventId: v.id("events"),
+    name: v.string(),
+    capacity: v.number(),
+    sortOrder: v.number(),
+    createdAt: v.number(),
+  }).index("by_eventId", ["eventId"]),
+
+  // Gala mode: pledges called out during a live paddle raise.
+  pledges: defineTable({
+    eventId: v.id("events"),
+    amount: v.number(),
+    paddleNumber: v.optional(v.string()),
+    donorName: v.optional(v.string()),
+    createdById: v.id("users"),
+    createdAt: v.number(),
+    voidedAt: v.optional(v.number()),
+  }).index("by_eventId", ["eventId"]),
+
+  // Every email the app sends or would send. "logged" means no email provider
+  // is configured, so the message was recorded here instead of sent.
+  outbox: defineTable({
+    kind: v.union(
+      v.literal("RegistrationConfirmation"),
+      v.literal("WaitlistJoined"),
+      v.literal("WaitlistPromotion"),
+      v.literal("Cancellation"),
+      v.literal("Reminder"),
+      v.literal("ThankYou")
+    ),
+    to: v.string(),
+    subject: v.string(),
+    html: v.string(),
+    text: v.string(),
+    icsContent: v.optional(v.string()),
+    status: v.union(
+      v.literal("queued"),
+      v.literal("sending"),
+      v.literal("sent"),
+      v.literal("logged"),
+      v.literal("failed")
+    ),
+    attempts: v.number(),
+    providerId: v.optional(v.string()),
+    error: v.optional(v.string()),
+    registrationId: v.optional(v.id("registrations")),
+    eventId: v.optional(v.id("events")),
+    sentAt: v.optional(v.number()),
+  })
+    .index("by_status", ["status"])
+    .index("by_eventId", ["eventId"]),
+
+  // Fixed-window counters for abuse limits on the public registration form.
+  rateLimits: defineTable({
+    key: v.string(),
+    windowStart: v.number(),
+    count: v.number(),
+  }).index("by_key", ["key"]),
 });
