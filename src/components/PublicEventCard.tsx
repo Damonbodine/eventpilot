@@ -5,23 +5,23 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { CalendarIcon, MapPinIcon, GlobeIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
-import { cn, formatDate, formatEnumLabel } from "@/lib/utils";
+import { cn, formatEnumLabel } from "@/lib/utils";
+import { formatEventWhen, type EventTimeFields } from "@/convex/lib/eventTime";
 
 interface PublicEventCardProps {
-  event: {
+  event: EventTimeFields & {
     _id: string;
     name: string;
     eventType: string;
-    startDate: string;
-    startTime: string;
-    endDate: string;
     isVirtual: boolean;
-    venueName?: string;
-    venueCity?: string;
-    registrationCount?: number;
-    maxCapacity?: number;
-    coverImageUrl?: string;
-    description?: string;
+    venueName: string | null;
+    venueCity: string | null;
+    coverImageUrl: string | null;
+    description: string | null;
+    spotsLeft: number | null;
+    isFull: boolean;
+    priceFrom: number | null;
+    registrationOpen: boolean;
   };
 }
 
@@ -39,15 +39,14 @@ const TYPE_COLORS: Record<string, string> = {
 };
 
 export function PublicEventCard({ event }: PublicEventCardProps) {
-  const isFull =
-    event.maxCapacity != null &&
-    event.registrationCount != null &&
-    event.registrationCount >= event.maxCapacity;
+  const price =
+    event.priceFrom === null ? null : event.priceFrom === 0 ? "Free" : `From $${event.priceFrom.toLocaleString("en-US")}`;
 
   return (
     <Card className="flex flex-col overflow-hidden bg-card border-border hover:border-primary/40 transition-colors">
       {event.coverImageUrl ? (
         <div className="h-40 w-full overflow-hidden bg-muted">
+          {/* eslint-disable-next-line @next/next/no-img-element -- organizer-supplied URL on any host */}
           <img
             src={event.coverImageUrl}
             alt={event.name}
@@ -82,7 +81,7 @@ export function PublicEventCard({ event }: PublicEventCardProps) {
         <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <CalendarIcon className="h-3.5 w-3.5 text-primary shrink-0" />
-            <span>{formatDate(event.startDate)} · {event.startTime}</span>
+            <span>{formatEventWhen(event)}</span>
           </div>
           <div className="flex items-center gap-2">
             {event.isVirtual ? (
@@ -91,27 +90,25 @@ export function PublicEventCard({ event }: PublicEventCardProps) {
               <><MapPinIcon className="h-3.5 w-3.5 text-primary shrink-0" /><span>{event.venueName}{event.venueCity ? `, ${event.venueCity}` : ""}</span></>
             )}
           </div>
-          {event.registrationCount != null && (
+          {(price || event.spotsLeft !== null) && (
             <div className="flex items-center gap-2">
               <UsersIcon className="h-3.5 w-3.5 text-primary shrink-0" />
               <span>
-                {event.registrationCount} registered
-                {event.maxCapacity ? ` / ${event.maxCapacity} capacity` : ""}
+                {[price, event.isFull ? "Full, waitlist open" : event.spotsLeft !== null && event.spotsLeft <= 20 ? `${event.spotsLeft} spots left` : null]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </div>
           )}
         </div>
       </CardContent>
       <CardFooter className="p-4 pt-0">
-        {isFull ? (
-          <span className={cn(buttonVariants(), "w-full bg-muted text-muted-foreground cursor-not-allowed pointer-events-none")}>
-            Sold Out
-          </span>
-        ) : (
-          <Link href={`/browse/${event._id}`} className={cn(buttonVariants(), "w-full")}>
-            Register Now
-          </Link>
-        )}
+        <Link
+          href={`/e/${event._id}`}
+          className={cn(buttonVariants({ variant: event.registrationOpen && !event.isFull ? "default" : "outline" }), "w-full")}
+        >
+          {!event.registrationOpen ? "View details" : event.isFull ? "Join the waitlist" : "Register"}
+        </Link>
       </CardFooter>
     </Card>
   );
