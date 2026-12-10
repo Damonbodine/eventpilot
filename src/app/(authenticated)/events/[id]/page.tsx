@@ -7,6 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Id } from '@/convex/_generated/dataModel';
 import { EventDetailHeader } from '@/components/EventDetailHeader';
 import { EventRegistrationStats } from '@/components/EventRegistrationStats';
+import { EventTools } from '@/components/EventTools';
 import {
   Dialog,
   DialogContent,
@@ -89,6 +90,7 @@ export default function EventDetailPage() {
         onDuplicate={handleDuplicate}
       />
       <EventRegistrationStats eventId={event._id} />
+      <EventTools event={event} />
 
       <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
         <DialogContent>
